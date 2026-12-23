@@ -6,6 +6,7 @@ const FILES = [
   'app.js',
   'db.js',
   'nutrition.js',
+  'feedback.js',
   'version.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

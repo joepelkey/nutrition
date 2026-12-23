@@ -1,5 +1,6 @@
 import { APP_VERSION } from './version.js';
 import * as db from './db.js';
+import { feedbackFor } from './feedback.js';
 import {
   NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, normaliseUnit, parseNumber, sumEntries, toDateKey,
 } from './nutrition.js';
@@ -119,12 +120,17 @@ function renderDay() {
   $('#sections').replaceChildren(...parts);
 
   $('#finish').replaceChildren(day.finished
-    ? el('p', { className: 'finished' }, 'Day finished',
-        el('button', { className: 'text-button', onclick: () => setFinished(false) }, 'Undo'))
+    ? el('div', { className: 'card finished' },
+        ...feedbackFor(day).map((line) => el('p', {}, line)),
+        el('footer', {}, 'Day finished',
+          el('button', { className: 'text-button', onclick: () => setFinished(false) }, 'Undo')))
     : el('button', { className: 'primary', onclick: () => setFinished(true) }, 'Finish Day'));
 }
 
-const setFinished = (finished) => save(() => changeDay((d) => { d.finished = finished; }));
+const setFinished = (finished) => save(async () => {
+  await changeDay((d) => { d.finished = finished; });
+  if (finished) $('#finish').scrollIntoView({ block: 'end' });
+});
 
 function snackButton(position) {
   const button = el('button', {

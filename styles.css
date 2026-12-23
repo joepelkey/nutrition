@@ -81,7 +81,12 @@ h2 { font-size: 1.05rem; }
 .list .empty { padding: 20px 0; color: var(--muted); }
 .add { padding: 0; border-top: 1px solid var(--line); width: 100%; min-height: 48px; text-align: left; color: var(--accent); font-weight: 600; }
 
-#finish .finished { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; font-weight: 600; }
+#finish { scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom)); }
+.finished { padding-bottom: 4px; }
+.finished p { margin-bottom: 8px; }
+.finished p:first-child { font-size: 1.2rem; font-weight: 650; line-height: 1.3; }
+.finished footer { display: flex; align-items: center; justify-content: space-between; color: var(--muted); }
+.finished .text-button { margin-right: -12px; }
 
 /* Buttons and fields */
 .primary, .secondary { display: block; width: 100%; min-height: 48px; border-radius: 12px; font-weight: 600; }
