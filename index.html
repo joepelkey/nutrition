@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Nutrition</title>
+  <meta name="theme-color" content="#f2f4f8">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main id="today" class="screen">
+    <header class="date-bar">
+      <button id="prev-day" class="icon-button" aria-label="Previous day">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="pick-date" class="date-button">
+        <span id="date-label"></span>
+        <input id="date-input" type="date" tabindex="-1" aria-hidden="true">
+      </button>
+      <button id="next-day" class="icon-button" aria-label="Next day">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </header>
+
+    <section id="totals" class="card totals" aria-label="Totals"></section>
+
+    <label class="card weight">
+      <span>Morning weight</span>
+      <span class="with-unit"><input id="weight" inputmode="decimal" autocomplete="off" placeholder="0"> lb</span>
+    </label>
+
+    <div id="sections"></div>
+
+    <div id="finish"></div>
+  </main>
+
+  <main id="settings" class="screen" hidden>
+    <h1>Settings</h1>
+    <form id="goal-form" class="card" novalidate>
+      <h2>Daily goals</h2>
+      <label class="row">Calories <span class="with-unit"><input name="calories" inputmode="decimal" autocomplete="off"> cal</span></label>
+      <label class="row">Protein <span class="with-unit"><input name="protein" inputmode="decimal" autocomplete="off"> g</span></label>
+      <label class="row">Carbs <span class="with-unit"><input name="carbs" inputmode="decimal" autocomplete="off"> g</span></label>
+      <label class="row">Fat <span class="with-unit"><input name="fat" inputmode="decimal" autocomplete="off"> g</span></label>
+      <label class="row">Wiggle room <span class="with-unit"><input name="wiggle" inputmode="decimal" autocomplete="off"> cal</span></label>
+      <p class="hint">New goals apply from today on. Earlier days keep theirs.</p>
+      <p class="error" role="alert"></p>
+      <button class="primary">Save goals</button>
+    </form>
+    <p class="version">Version <span id="version"></span></p>
+  </main>
+
+  <nav>
+    <button data-screen="today" aria-current="page">Today</button>
+    <button data-screen="settings">Settings</button>
+  </nav>
+
+  <dialog id="pick-dialog" class="tall" aria-labelledby="pick-title">
+    <header><h2 id="pick-title"></h2><button class="text-button" data-close>Cancel</button></header>
+    <button id="new-food" class="secondary">New food</button>
+    <input id="search" type="search" placeholder="Search saved foods" aria-label="Search saved foods" autocomplete="off">
+    <ul id="results" class="list"></ul>
+  </dialog>
+
+  <dialog id="food-dialog" aria-labelledby="food-title">
+    <header><h2 id="food-title"></h2><button class="text-button" data-close>Cancel</button></header>
+    <form id="food-form" novalidate>
+      <label class="field">Name <input name="name" autocomplete="off" autocapitalize="sentences"></label>
+      <div class="pair">
+        <label class="field">Serving size <input name="servingSize" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Unit <input name="servingUnit" list="units" autocomplete="off" autocapitalize="none" placeholder="g, oz, cup, burger"></label>
+      </div>
+      <datalist id="units"><option value="g"><option value="oz"><option value="cup"><option value="tbsp"><option value="piece"><option value="slice"></datalist>
+      <p class="hint">For one serving:</p>
+      <div class="pair">
+        <label class="field">Calories <input name="calories" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Protein (g) <input name="protein" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Carbs (g) <input name="carbs" inputmode="decimal" autocomplete="off"></label>
+        <label class="field">Fat (g) <input name="fat" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="error" role="alert"></p>
+      <button class="primary">Save food</button>
+    </form>
+  </dialog>
+
+  <dialog id="amount-dialog" aria-labelledby="amount-title">
+    <header><h2 id="amount-title"></h2><button class="text-button" data-close>Cancel</button></header>
+    <p id="amount-serving" class="hint"></p>
+    <form id="amount-form" novalidate>
+      <label class="field">Amount <input name="amount" inputmode="decimal" autocomplete="off"></label>
+      <fieldset id="amount-units" class="choices">
+        <legend class="visually-hidden">Measured in</legend>
+        <label><input type="radio" name="amountUnit" value="serving"><span>servings</span></label>
+        <label><input type="radio" name="amountUnit" value="g"><span>grams</span></label>
+        <label><input type="radio" name="amountUnit" value="oz"><span>ounces</span></label>
+      </fieldset>
+      <p id="amount-preview" class="preview" aria-live="polite"></p>
+      <p class="error" role="alert"></p>
+      <button class="primary"></button>
+      <button type="button" id="fix-food" class="text-button">Fix this food</button>
+      <button type="button" id="delete-entry" class="text-button danger">Delete</button>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-text">
+    <p id="confirm-text"></p>
+    <button id="confirm-yes" class="primary danger">Delete</button>
+    <button class="secondary" data-close>Cancel</button>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+</body>
+</html>
