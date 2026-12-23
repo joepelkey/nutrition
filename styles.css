@@ -103,6 +103,36 @@ input[aria-invalid=true] { border-color: var(--over); }
 .error { color: var(--over); font-size: .9rem; }
 .error:empty { display: none; }
 
+/* Trends */
+#trend-range { margin: 4px 0 12px; }
+#trend-range span { background: var(--card); }
+#trend-range input:checked + span { background: var(--accent); }
+.trend { margin-bottom: 12px; }
+.trend h2 + .hint { margin-top: 4px; }
+.figure { margin-top: 4px; color: var(--muted); }
+.figure strong { font-size: 1.75rem; line-height: 1.2; color: var(--ink); }
+.chart { display: block; width: 100%; margin-top: 12px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--line); }
+.chart .guide { stroke: var(--muted); }
+.chart .column { fill: var(--accent); }
+.chart .column.picked { fill: var(--ink); }
+.chart .goal { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart .weigh-in { fill: #a3abbd; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line-end { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; padding: 0; list-style: none; font-size: .875rem; color: var(--muted); }
+.key li { display: flex; align-items: center; gap: 6px; }
+.key .dot { width: 8px; height: 8px; border-radius: 50%; background: #a3abbd; }
+.key .stroke { width: 16px; height: 2px; background: var(--accent); }
+.key .block { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); }
+.key .dashes { width: 16px; border-top: 2px dashed var(--ink); }
+.trend summary { display: flex; align-items: center; min-height: 48px; margin-bottom: -12px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.trend table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.trend th, .trend td { padding: 8px 0; border-top: 1px solid var(--line); text-align: right; }
+.trend th { color: var(--muted); font-weight: 600; }
+.trend :is(th, td):first-child { text-align: left; }
+
 /* Settings */
 #goal-form { display: grid; gap: 10px; }
 .row { display: flex; align-items: center; justify-content: space-between; }

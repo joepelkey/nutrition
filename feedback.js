@@ -1,6 +1,6 @@
 // What the app says when a day is finished. Add, change or delete lines freely: only the
 // lists matter, and each needs at least one line. {cal} becomes how far off the goal the day was.
-import { sumEntries } from './nutrition.js';
+import { dayNumber, sumEntries } from './nutrition.js';
 
 const CALORIE_LINES = {
   // Nothing was logged.
@@ -67,9 +67,7 @@ const PROTEIN_LINES = {
 
 // Steps through a list by date, so a day always says the same thing and neighbouring days differ.
 function pick(lines, date) {
-  const [year, month, dayOfMonth] = date.split('-').map(Number);
-  const dayNumber = Date.UTC(year, month - 1, dayOfMonth) / 86400000;
-  return lines[dayNumber % lines.length];
+  return lines[dayNumber(date) % lines.length];
 }
 
 export function calorieResult(calories, { calories: goal, wiggle }) {

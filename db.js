@@ -66,6 +66,11 @@ export async function getDay(date) {
   return day;
 }
 
+// The saved days from one date to another, oldest first. Days never opened for logging aren't included.
+export async function getDays(from, to) {
+  return result(privateDb.transaction('days').objectStore('days').getAll(IDBKeyRange.bound(from, to)));
+}
+
 // Reads the day, lets `change` modify it, and saves it, all in one step so edits can't overwrite
 // each other. The first save fixes the goal that day keeps.
 export async function updateDay(date, change) {

@@ -37,6 +37,19 @@
     <div id="finish"></div>
   </main>
 
+  <main id="trends" class="screen" hidden>
+    <h1>Trends</h1>
+    <form id="trend-range">
+      <fieldset class="choices">
+        <legend class="visually-hidden">Time range</legend>
+        <label><input type="radio" name="range" value="30" checked><span>30 days</span></label>
+        <label><input type="radio" name="range" value="90"><span>90 days</span></label>
+        <label><input type="radio" name="range" value="365"><span>1 year</span></label>
+      </fieldset>
+    </form>
+    <div id="trend-cards"></div>
+  </main>
+
   <main id="settings" class="screen" hidden>
     <h1>Settings</h1>
     <form id="goal-form" class="card" novalidate>
@@ -55,6 +68,7 @@
 
   <nav>
     <button data-screen="today" aria-current="page">Today</button>
+    <button data-screen="trends">Trends</button>
     <button data-screen="settings">Settings</button>
   </nav>
 

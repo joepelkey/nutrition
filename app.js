@@ -1,21 +1,12 @@
 import { APP_VERSION } from './version.js';
 import * as db from './db.js';
+import { $, el, upTo, whole } from './dom.js';
 import { feedbackFor } from './feedback.js';
 import {
   NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, normaliseUnit, parseNumber, sumEntries, toDateKey,
 } from './nutrition.js';
+import { showTrends } from './trends.js';
 
-const $ = (selector, root = document) => root.querySelector(selector);
-
-// Builds an element. Text is always inserted as text, never as HTML.
-function el(tag, props = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children.filter((c) => c != null));
-  return node;
-}
-
-const whole = (n) => Math.round(n).toLocaleString();
-const upTo = (n, digits) => n.toLocaleString(undefined, { maximumFractionDigits: digits });
 const plain = (n) => String(Number(n.toFixed(2)));
 const SECTION_NAMES = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 
@@ -416,7 +407,7 @@ for (const button of document.querySelectorAll('nav button')) {
       if (other === button) other.setAttribute('aria-current', 'page');
       else other.removeAttribute('aria-current');
     }
-    await (screen === 'settings' ? showSettings() : showDate(shownDate));
+    await { today: () => showDate(shownDate), trends: () => showTrends(today), settings: showSettings }[screen]();
     for (const main of document.querySelectorAll('.screen')) main.hidden = main.id !== screen;
     scrollTo(0, 0);
     applyUpdate();
@@ -432,7 +423,7 @@ for (const button of document.querySelectorAll('[data-close]')) {
 // A new version is ready. Switch to it, but never while something is being typed.
 let updateReady = false;
 function applyUpdate() {
-  const busy = saving || $('dialog[open]') || document.activeElement?.matches('input') || !$('#settings').hidden;
+  const busy = saving || $('dialog[open]') || document.activeElement?.matches('input') || $('#today').hidden;
   if (updateReady && !busy) location.reload();
 }
 
@@ -449,6 +440,7 @@ document.addEventListener('visibilitychange', () => {
   today = now;
   if ($('dialog[open]')) renderDay(); // Finish what was being entered on the day it was started.
   else showDate(wasOnToday ? today : shownDate);
+  if (!$('#trends').hidden) showTrends(today).catch(console.error);
 });
 
 // ---------- Start ----------

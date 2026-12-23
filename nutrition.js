@@ -77,3 +77,60 @@ export function addDays(key, count) {
   d.setDate(d.getDate() + count);
   return toDateKey(d);
 }
+
+// Counts days, so two dates can be subtracted. Not affected by clock changes.
+export function dayNumber(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86400000;
+}
+
+const mean = (numbers) => numbers.reduce((a, b) => a + b, 0) / numbers.length;
+
+// Every weigh-in from `from` on, each with the average of the 7 days ending on it.
+// `days` should reach 6 days further back so the first averages are complete.
+export function weightTrend(days, from) {
+  const weighed = days.filter((d) => d.weight !== null);
+  return weighed.filter((d) => d.date >= from).map(({ date, weight }) => {
+    const week = weighed.filter((d) => d.date > addDays(date, -7) && d.date <= date);
+    return { date, weight, average: mean(week.map((d) => d.weight)) };
+  });
+}
+
+// Days that count towards food trends: something was logged, and today only once it's finished.
+export function loggedDays(days, from, today) {
+  return days
+    .filter((d) => d.date >= from && d.date <= today && (d.date < today || d.finished))
+    .filter((d) => d.sections.some((s) => s.entries.length))
+    .map((d) => ({ date: d.date, goal: d.goal, totals: sumEntries(d.sections.flatMap((s) => s.entries)) }));
+}
+
+export function averageOf(logged, nutrient) {
+  return logged.length ? mean(logged.map((d) => d.totals[nutrient])) : null;
+}
+
+// Splits the dates into equal slots of `length` days, the last one ending on `to`. Each slot has the
+// average of its logged days, or null if there were none.
+export function intakeSlots(logged, nutrient, from, to, length) {
+  const slots = [];
+  for (let end = to; end >= from; end = addDays(end, -length)) {
+    const start = addDays(end, 1 - length);
+    const inside = logged.filter((d) => d.date >= start && d.date <= end);
+    const goals = inside.filter((d) => d.goal).map((d) => d.goal[nutrient]);
+    slots.unshift({
+      start, end, days: inside.length, value: averageOf(inside, nutrient), goal: goals.length ? mean(goals) : null,
+    });
+  }
+  return slots;
+}
+
+// Round numbers for the side of a chart, covering low to high.
+export function axisTicks(low, high, count = 4) {
+  const rough = (high - low || 1) / count;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough * 0.999);
+  const ticks = [];
+  for (let i = Math.floor(low / step); ; i++) {
+    ticks.push(Number((i * step).toFixed(6)));
+    if (i * step >= high) return ticks;
+  }
+}
