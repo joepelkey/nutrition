@@ -9,6 +9,8 @@ const FILES = [
   'feedback.js',
   'dom.js',
   'trends.js',
+  'barcode.js',
+  'scanner.js',
   'version.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

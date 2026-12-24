@@ -158,6 +158,13 @@ dialog header { display: flex; align-items: center; justify-content: space-betwe
 dialog header h2 { overflow-wrap: anywhere; }
 dialog header .text-button { margin-right: -12px; }
 #pick-dialog .secondary { margin-bottom: 12px; }
+#viewfinder { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--ink); }
+#viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+#viewfinder::after { content: ''; position: absolute; inset: 28% 12%; border: 3px solid #fff; border-radius: 12px; }
+#scan-status { margin: 12px 0; }
+#code-form { display: grid; gap: 12px; }
+.note { margin-bottom: 14px; padding: 12px; border-radius: 10px; background: var(--bg); font-size: .9rem; }
+.note:empty { display: none; }
 #search { width: 100%; margin-bottom: 12px; }
 #food-form, #amount-form { display: grid; gap: 14px; }
 #amount-serving { margin-bottom: 14px; }

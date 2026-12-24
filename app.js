@@ -1,10 +1,12 @@
 import { APP_VERSION } from './version.js';
+import { lookUp, normaliseBarcode } from './barcode.js';
 import * as db from './db.js';
 import { $, el, upTo, whole } from './dom.js';
 import { feedbackFor } from './feedback.js';
 import {
   NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, normaliseUnit, parseNumber, sumEntries, toDateKey,
 } from './nutrition.js';
+import { startScanning, stopScanning } from './scanner.js';
 import { showTrends } from './trends.js';
 
 const plain = (n) => String(Number(n.toFixed(2)));
@@ -239,22 +241,98 @@ function renderResults() {
 }
 
 $('#search').oninput = renderResults;
-$('#new-food').onclick = () => openFoodForm(null);
+$('#new-food').onclick = () => openFoodForm(null, { food: { name: $('#search').value.trim() } });
+
+// ---------- Add food: scan ----------
+
+const SCAN_MESSAGES = {
+  scanning: 'Hold the barcode inside the box.',
+  unsupported: 'This browser can’t scan barcodes. Use Chrome on Android, or type the number below.',
+  blocked: 'The camera is blocked. Allow it for this app in your phone’s settings, or type the number below.',
+  'no-camera': 'The camera couldn’t be started. Type the number below.',
+};
+
+let scanId = 0; // Changes whenever a scan ends, so a slow lookup can't open a form after Cancel.
+
+async function runCamera() {
+  $('#viewfinder').hidden = false;
+  $('#scan-status').textContent = 'Starting the camera…';
+  const state = await startScanning($('#camera'), useBarcode);
+  if (state === 'stopped') return;
+  $('#viewfinder').hidden = state !== 'scanning';
+  $('#scan-status').textContent = SCAN_MESSAGES[state];
+}
+
+$('#scan-food').onclick = () => {
+  $('#code-form').reset();
+  clearErrors($('#code-form'));
+  $('#scan-dialog').showModal();
+  runCamera();
+};
+
+$('#scan-dialog').addEventListener('close', () => {
+  scanId++;
+  stopScanning();
+});
+
+$('#code-form').onsubmit = (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const code = normaliseBarcode(form.elements.code.value);
+  clearErrors(form);
+  if (code) {
+    useBarcode(code);
+    return;
+  }
+  form.elements.code.ariaInvalid = 'true';
+  $('.error', form).textContent = 'That isn’t a full barcode number. Check the digits, including the small ones at each end.';
+};
+
+// Your own saved foods come first: they've been checked, and they work offline.
+async function useBarcode(barcode) {
+  stopScanning();
+  const id = ++scanId;
+  $('#viewfinder').hidden = true;
+  const saved = foods.find((f) => f.barcode === barcode);
+  if (saved) {
+    $('#scan-dialog').close();
+    openAmount({ item: saved, sectionId: targetSectionId });
+    return;
+  }
+  $('#scan-status').textContent = 'Looking it up…';
+  let found = null;
+  let note = 'This barcode isn’t in the food database. Fill it in from the label once, and it will be here next time you scan it.';
+  try {
+    found = await lookUp(barcode);
+    if (found) {
+      note = 'From Open Food Facts, which anyone can edit. Check it against the label before saving.';
+      if (found.servingText) note += ` Serving listed as ${found.servingText}.`;
+    }
+  } catch (error) {
+    console.error(error);
+    note = 'The food database couldn’t be reached. Fill it in from the label, or cancel and scan again later.';
+  }
+  if (id !== scanId) return;
+  $('#scan-dialog').close();
+  openFoodForm(null, { food: { ...found?.food, barcode }, note });
+}
 
 // ---------- Add food: new or fix ----------
 
 let fixing; // The saved food being fixed, or null for a new one.
+let newBarcode; // The barcode a new food was scanned from, if any.
 
-function openFoodForm(food) {
+// `start` fills in a new food: what is known about it so far, and a note to show above the form.
+function openFoodForm(food, start = {}) {
   const form = $('#food-form');
   fixing = food;
+  newBarcode = start.food?.barcode ?? null;
   form.reset();
   clearErrors(form);
   $('#food-title').textContent = food ? 'Fix food' : 'New food';
-  if (food) {
-    for (const name of ['name', 'servingSize', 'servingUnit', ...NUTRIENTS]) form.elements[name].value = food[name];
-  } else {
-    form.elements.name.value = $('#search').value.trim();
+  $('#food-note').textContent = start.note ?? '';
+  for (const name of ['name', 'servingSize', 'servingUnit', ...NUTRIENTS]) {
+    form.elements[name].value = (food ?? start.food)?.[name] ?? '';
   }
   $('#food-dialog').showModal();
 }
@@ -276,7 +354,7 @@ $('#food-form').onsubmit = (event) => {
   }
   save(async () => {
     const food = {
-      id: crypto.randomUUID(), barcode: null, ...fixing, ...text, ...numbers, updatedAt: Date.now(),
+      id: crypto.randomUUID(), barcode: newBarcode, ...fixing, ...text, ...numbers, updatedAt: Date.now(),
     };
     await db.saveFood(food);
     foods = await db.getFoods();
@@ -431,6 +509,11 @@ for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListene
 document.addEventListener('focusout', () => setTimeout(applyUpdate));
 
 document.addEventListener('visibilitychange', () => {
+  // Let go of the camera while the app is in the background.
+  if ($('#scan-dialog').open && !$('#viewfinder').hidden) {
+    if (document.hidden) stopScanning();
+    else runCamera();
+  }
   if (document.hidden) return;
   navigator.serviceWorker?.controller?.postMessage('check');
   const now = toDateKey(new Date());

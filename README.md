@@ -2,6 +2,9 @@
 
 A small food log that installs on a phone from the browser. Plain HTML, CSS and JavaScript, no build step.
 
+Scanned barcodes are looked up in [Open Food Facts](https://world.openfoodfacts.org), a free database
+whose data is under the Open Database License. Only the barcode number is sent.
+
 ## Changing the app
 1. Edit the files.
 2. Raise the number in `version.js`.
