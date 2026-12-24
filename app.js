@@ -7,6 +7,7 @@ import {
   NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, normaliseUnit, parseNumber, sumEntries, toDateKey,
 } from './nutrition.js';
 import { startScanning, stopScanning } from './scanner.js';
+import * as sync from './sync.js';
 import { showTrends } from './trends.js';
 
 const plain = (n) => String(Number(n.toFixed(2)));
@@ -458,6 +459,7 @@ async function showSettings() {
   clearErrors(form);
   for (const name of GOAL_FIELDS) form.elements[name].value = goal?.[name] ?? '';
   if (!goal) form.elements.wiggle.value = 100;
+  showAccount();
 }
 
 $('#goal-form').onsubmit = (event) => {
@@ -474,6 +476,60 @@ $('#goal-form').onsubmit = (event) => {
     document.activeElement.blur();
     toast('Goals saved');
   });
+};
+
+// ---------- Settings: shared foods ----------
+
+const SIGN_IN_ERRORS = {
+  'auth/popup-blocked': 'The sign-in window was blocked. Allow pop-ups for this app in Chrome, then try again.',
+  'auth/popup-closed-by-user': 'Sign-in was closed before it finished.',
+  'auth/cancelled-popup-request': 'Sign-in was closed before it finished.',
+  'auth/user-cancelled': 'Sign-in was canceled.',
+  'auth/unauthorized-domain': 'This site isn’t on the list of authorized domains in Firebase yet.',
+  'auth/network-request-failed': 'Google couldn’t be reached. Check your connection and try again.',
+};
+
+function showShared(text, button) {
+  $('#shared-status').textContent = text;
+  $('#sign-in').hidden = button !== 'sign-in';
+  $('#sign-out').hidden = button !== 'sign-out';
+}
+
+async function showAccount() {
+  showShared('Checking…');
+  try {
+    const email = await sync.currentAccount();
+    if (!email) {
+      showShared('Sign in to get ready to share your saved foods. Your log and weight stay on this phone.', 'sign-in');
+      return;
+    }
+    showShared(await sync.hasAccess()
+      ? `Signed in as ${email}. This account can use the shared list. Sharing itself is coming in the next update.`
+      : `Signed in as ${email}, but this account isn’t allowed to use the shared list.`, 'sign-out');
+  } catch (error) {
+    console.error(error);
+    showShared(`The shared list couldn’t be reached. Everything else still works. (${error.code ?? 'offline'})`);
+  }
+}
+
+$('#sign-in').onclick = async () => {
+  try {
+    await sync.signIn();
+  } catch (error) {
+    console.error(error);
+    showShared(SIGN_IN_ERRORS[error.code] ?? `Sign-in didn’t work. (${error.code ?? error.message})`, 'sign-in');
+    return;
+  }
+  showAccount();
+};
+
+$('#sign-out').onclick = async () => {
+  try {
+    await sync.signOut();
+  } catch (error) {
+    console.error(error);
+  }
+  showAccount();
 };
 
 // ---------- Navigation ----------

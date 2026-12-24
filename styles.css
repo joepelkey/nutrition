@@ -137,6 +137,9 @@ input[aria-invalid=true] { border-color: var(--over); }
 #goal-form { display: grid; gap: 10px; }
 .row { display: flex; align-items: center; justify-content: space-between; }
 #goal-form .with-unit { display: grid; grid-template-columns: 6.5rem 2rem; gap: 8px; align-items: center; }
+#shared { margin-top: 12px; }
+#shared .hint { margin: 4px 0 12px; overflow-wrap: anywhere; }
+#shared .text-button { margin: -8px 0 -8px -12px; }
 .version { text-align: center; padding: 24px; }
 
 nav {

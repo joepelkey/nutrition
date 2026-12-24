@@ -11,6 +11,7 @@ const FILES = [
   'trends.js',
   'barcode.js',
   'scanner.js',
+  'sync.js',
   'version.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
