@@ -294,7 +294,7 @@ async function useBarcode(barcode) {
   stopScanning();
   const id = ++scanId;
   $('#viewfinder').hidden = true;
-  const saved = foods.find((f) => f.barcode === barcode);
+  const [saved] = foods.filter((f) => f.barcode === barcode).sort((a, b) => b.updatedAt - a.updatedAt);
   if (saved) {
     $('#scan-dialog').close();
     openAmount({ item: saved, sectionId: targetSectionId });
@@ -355,9 +355,12 @@ $('#food-form').onsubmit = (event) => {
   }
   save(async () => {
     const food = {
-      id: crypto.randomUUID(), barcode: newBarcode, ...fixing, ...text, ...numbers, updatedAt: Date.now(),
+      id: crypto.randomUUID(), barcode: newBarcode, ...fixing, ...text, ...numbers,
+      // Always later than the version being fixed, even if the other phone's clock runs ahead.
+      updatedAt: Math.max(Date.now(), (fixing?.updatedAt ?? 0) + 1),
     };
     await db.saveFood(food);
+    syncInBackground();
     foods = await db.getFoods();
     renderResults();
     $('#food-dialog').close();
@@ -495,20 +498,46 @@ function showShared(text, button) {
   $('#sign-out').hidden = button !== 'sign-out';
 }
 
-async function showAccount() {
-  showShared('Checking…');
+// Sends and receives foods, then brings an open food list up to date.
+async function syncFoods() {
+  const changed = await sync.sync();
+  if (!changed) return;
+  foods = await db.getFoods();
+  if ($('#pick-dialog').open) renderResults();
+}
+
+// For syncing that nobody is waiting on. If it fails, the foods stay queued for next time.
+async function syncInBackground() {
+  if (!sync.isTurnedOn()) return;
   try {
-    const email = await sync.currentAccount();
-    if (!email) {
-      showShared('Sign in to get ready to share your saved foods. Your log and weight stay on this phone.', 'sign-in');
-      return;
-    }
-    showShared(await sync.hasAccess()
-      ? `Signed in as ${email}. This account can use the shared list. Sharing itself is coming in the next update.`
-      : `Signed in as ${email}, but this account isn’t allowed to use the shared list.`, 'sign-out');
+    if (await sync.currentAccount()) await syncFoods();
   } catch (error) {
     console.error(error);
-    showShared(`The shared list couldn’t be reached. Everything else still works. (${error.code ?? 'offline'})`);
+  }
+}
+
+async function showAccount() {
+  showShared('Checking…');
+  let email;
+  try {
+    email = await sync.currentAccount();
+    if (!email) {
+      showShared('Sign in to share your saved foods. Your log and weight stay on this phone.', 'sign-in');
+      return;
+    }
+    showShared(`Signed in as ${email}. Syncing…`, 'sign-out');
+    await syncFoods();
+    showShared(`Signed in as ${email}. Your saved foods are up to date.`, 'sign-out');
+  } catch (error) {
+    console.error(error);
+    if (error.code === 'permission-denied') {
+      showShared(`Signed in as ${email}, but this account isn’t allowed to use the shared list.`, 'sign-out');
+      return;
+    }
+    const waiting = (await db.getUnsentFoods()).length;
+    const queue = waiting ? ` ${waiting} ${waiting === 1 ? 'food is' : 'foods are'} waiting to be sent.` : '';
+    showShared(`The shared list couldn’t be reached. Everything else still works.${queue} (${error.code ?? 'offline'})`,
+      email && 'sign-out');
   }
 }
 
@@ -572,6 +601,7 @@ document.addEventListener('visibilitychange', () => {
   }
   if (document.hidden) return;
   navigator.serviceWorker?.controller?.postMessage('check');
+  syncInBackground();
   const now = toDateKey(new Date());
   if (now === today) return;
   // The app was left open overnight.
@@ -601,6 +631,7 @@ navigator.storage?.persist?.();
 try {
   await db.openDatabases();
   await showDate(today);
+  syncInBackground();
 } catch (error) {
   console.error(error);
   $('#today').replaceChildren(el('p', { className: 'card' },

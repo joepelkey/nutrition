@@ -14,6 +14,18 @@ const FOOD_MIGRATIONS = [
   (db) => {
     db.createObjectStore('foods', { keyPath: 'id' });
   },
+  // For the shared list: 'outbox' notes which foods still have to be sent, starting with every food
+  // already saved, and 'sync' remembers how far this phone has read.
+  (db, tx) => {
+    const outbox = db.createObjectStore('outbox', { keyPath: 'id' });
+    db.createObjectStore('sync');
+    tx.objectStore('foods').openCursor().onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (!cursor) return;
+      outbox.put({ id: cursor.value.id, updatedAt: cursor.value.updatedAt });
+      cursor.continue();
+    };
+  },
 ];
 
 function open(name, migrations) {
@@ -106,8 +118,51 @@ export async function getFoods() {
 }
 
 export async function saveFood(food) {
-  const tx = foodDb.transaction('foods', 'readwrite');
+  const tx = foodDb.transaction(['foods', 'outbox'], 'readwrite');
   const done = finished(tx);
   tx.objectStore('foods').put(food);
+  tx.objectStore('outbox').put({ id: food.id, updatedAt: food.updatedAt });
   await done;
+}
+
+// ---------- Shared list ----------
+
+// The foods still waiting to be sent.
+export async function getUnsentFoods() {
+  const tx = foodDb.transaction(['foods', 'outbox']);
+  const [foods, waiting] = await Promise.all(
+    [result(tx.objectStore('foods').getAll()), result(tx.objectStore('outbox').getAllKeys())]);
+  const ids = new Set(waiting);
+  return foods.filter((food) => ids.has(food.id));
+}
+
+// Call once a food has been sent. If it was changed again meanwhile, it stays waiting.
+export async function markSent({ id, updatedAt }) {
+  const tx = foodDb.transaction('outbox', 'readwrite');
+  const done = finished(tx);
+  const waiting = await result(tx.objectStore('outbox').get(id));
+  if (waiting?.updatedAt === updatedAt) tx.objectStore('outbox').delete(id);
+  await done;
+}
+
+export async function getSyncPosition() {
+  return (await result(foodDb.transaction('sync').objectStore('sync').get('position'))) ?? null;
+}
+
+// Saves foods from the shared list, keeping this phone's version of any it changed more recently.
+// The position is saved in the same step, so an interruption can't skip any.
+export async function mergeFoods(incoming, position) {
+  const tx = foodDb.transaction(['foods', 'outbox', 'sync'], 'readwrite');
+  const done = finished(tx);
+  let changed = false;
+  for (const food of incoming) {
+    const mine = await result(tx.objectStore('foods').get(food.id));
+    if (mine && mine.updatedAt >= food.updatedAt) continue;
+    tx.objectStore('foods').put(food);
+    tx.objectStore('outbox').delete(food.id);
+    changed = true;
+  }
+  tx.objectStore('sync').put(position, 'position');
+  await done;
+  return changed;
 }

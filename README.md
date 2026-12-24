@@ -5,6 +5,10 @@ A small food log that installs on a phone from the browser. Plain HTML, CSS and 
 Scanned barcodes are looked up in [Open Food Facts](https://world.openfoodfacts.org), a free database
 whose data is under the Open Database License. Only the barcode number is sent.
 
+## Shared foods
+Saved foods sync between phones through Firebase (`sync.js`). Logs, weight and goals never leave the phone.
+Who can sign in to the list is set in the Firestore rules in the Firebase console, not here.
+
 ## Changing the app
 1. Edit the files.
 2. Raise the number in `version.js`.
