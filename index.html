@@ -69,6 +69,14 @@
       <button id="sign-in" class="secondary" hidden>Sign in with Google</button>
       <button id="sign-out" class="text-button" hidden>Sign out</button>
     </section>
+    <section id="backup" class="card">
+      <h2>Backup</h2>
+      <p class="hint">Your log, weight, goals and foods in one file. Keep it somewhere other than this phone, like Google Drive.</p>
+      <button id="save-backup" class="secondary">Save a backup</button>
+      <button id="pick-backup" class="text-button">Restore from a file</button>
+      <input id="backup-file" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+      <p id="backup-status" class="hint" role="status"></p>
+    </section>
     <p class="version">Version <span id="version"></span></p>
   </main>
 

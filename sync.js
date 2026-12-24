@@ -2,7 +2,7 @@
 // Firebase is loaded only when this is used, so the rest of the app never waits for it. These settings are meant to be public: the database rules in the
 // Firebase console decide who gets in.
 import { getSyncPosition, getUnsentFoods, markSent, mergeFoods } from './db.js';
-import { NUTRIENTS } from './nutrition.js';
+import { cleanFood } from './nutrition.js';
 
 const FIREBASE = 'https://www.gstatic.com/firebasejs/13.5.1';
 const CONFIG = {
@@ -54,17 +54,6 @@ export async function signOut() {
 
 export const isTurnedOn = () => localStorage.getItem('shared-foods') === 'on';
 
-// Exactly what is shared about a food. Returns null for anything that isn't a usable food.
-function sharedFields(food) {
-  const isNumber = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-  const isText = (t) => typeof t === 'string' && t !== '';
-  const { id, name, servingSize, servingUnit, barcode, updatedAt } = food;
-  if (![id, name, servingUnit].every(isText) || !isNumber(updatedAt)) return null;
-  if (!isNumber(servingSize) || servingSize === 0 || !NUTRIENTS.every((n) => isNumber(food[n]))) return null;
-  const nutrients = Object.fromEntries(NUTRIENTS.map((n) => [n, food[n]]));
-  return { id, name, servingSize, servingUnit, ...nutrients, barcode: isText(barcode) ? barcode : null, updatedAt };
-}
-
 // Gets everything added or changed since last time. `syncedAt` is set by the server, so it doesn't
 // depend on either phone's clock. The newest one is read again each time in case it had a twin.
 async function receive({ store, database }) {
@@ -74,13 +63,13 @@ async function receive({ store, database }) {
     store.query(store.collection(database, 'foods'), ...since, store.orderBy('syncedAt')));
   if (!docs.length) return false;
   const { seconds, nanoseconds } = docs.at(-1).get('syncedAt');
-  const foods = docs.map((d) => sharedFields({ ...d.data(), id: d.id })).filter(Boolean);
+  const foods = docs.map((d) => cleanFood({ ...d.data(), id: d.id })).filter(Boolean);
   return mergeFoods(foods, { seconds, nanoseconds });
 }
 
 // Sends one food, unless the shared list already has a newer version of it.
 async function send({ store, database }, food) {
-  const shared = sharedFields(food);
+  const shared = cleanFood(food);
   if (shared) {
     const place = store.doc(database, 'foods', food.id);
     await store.runTransaction(database, async (tx) => {

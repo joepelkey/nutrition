@@ -166,3 +166,58 @@ export async function mergeFoods(incoming, position) {
   await done;
   return changed;
 }
+
+// ---------- Backup ----------
+
+export async function readEverything() {
+  const tx = privateDb.transaction(['days', 'settings']);
+  const [days, history] = await Promise.all([result(tx.objectStore('days').getAll()), goalHistory(tx)]);
+  return { days, goalHistory: history, foods: await getFoods() };
+}
+
+const isBlank = (day) => day.weight === null && day.sections.every((s) => !s.entries.length);
+
+// Fills in what this phone is missing. Days and goals already here are never replaced, and a food
+// is only replaced by a newer version of it. Returns how many of each were added or kept.
+export async function restoreEverything({ days, goalHistory: goals, foods }) {
+  const count = { days: 0, kept: 0, foods: 0 };
+  const tx = privateDb.transaction(['days', 'settings'], 'readwrite');
+  const done = finished(tx);
+  for (const day of days) {
+    if (isBlank(day)) continue;
+    const mine = await result(tx.objectStore('days').get(day.date));
+    if (mine && !isBlank(mine)) {
+      count.kept++;
+      continue;
+    }
+    tx.objectStore('days').put(day);
+    count.days++;
+  }
+  const history = await goalHistory(tx);
+  const added = goals.filter((g) => !history.some((mine) => mine.from === g.from));
+  tx.objectStore('settings').put([...history, ...added], 'goalHistory');
+  await done;
+
+  const foodTx = foodDb.transaction(['foods', 'outbox'], 'readwrite');
+  const foodDone = finished(foodTx);
+  for (const food of foods) {
+    const mine = await result(foodTx.objectStore('foods').get(food.id));
+    if (mine && mine.updatedAt >= food.updatedAt) continue;
+    foodTx.objectStore('foods').put(food);
+    foodTx.objectStore('outbox').put({ id: food.id, updatedAt: food.updatedAt });
+    count.foods++;
+  }
+  await foodDone;
+  return count;
+}
+
+export async function getLastBackup() {
+  return (await result(privateDb.transaction('settings').objectStore('settings').get('lastBackup'))) ?? null;
+}
+
+export async function setLastBackup(date) {
+  const tx = privateDb.transaction('settings', 'readwrite');
+  const done = finished(tx);
+  tx.objectStore('settings').put(date, 'lastBackup');
+  await done;
+}

@@ -134,3 +134,15 @@ export function axisTicks(low, high, count = 4) {
     if (i * step >= high) return ticks;
   }
 }
+
+// A saved food with only the fields it should have, which is also exactly what gets shared.
+// Returns null for anything that isn't a usable food.
+export function cleanFood(food) {
+  const isNumber = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  const isText = (t) => typeof t === 'string' && t !== '';
+  const { id, name, servingSize, servingUnit, barcode, updatedAt } = food;
+  if (![id, name, servingUnit].every(isText) || !isNumber(updatedAt)) return null;
+  if (!isNumber(servingSize) || servingSize === 0 || !NUTRIENTS.every((n) => isNumber(food[n]))) return null;
+  const nutrients = Object.fromEntries(NUTRIENTS.map((n) => [n, food[n]]));
+  return { id, name, servingSize, servingUnit, ...nutrients, barcode: isText(barcode) ? barcode : null, updatedAt };
+}

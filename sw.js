@@ -12,6 +12,7 @@ const FILES = [
   'barcode.js',
   'scanner.js',
   'sync.js',
+  'backup.js',
   'version.js',
   'manifest.webmanifest',
   'icons/icon-192.png',

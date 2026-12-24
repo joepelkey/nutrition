@@ -1,4 +1,5 @@
 import { APP_VERSION } from './version.js';
+import { handOver, makeBackup, readBackup } from './backup.js';
 import { lookUp, normaliseBarcode } from './barcode.js';
 import * as db from './db.js';
 import { $, el, upTo, whole } from './dom.js';
@@ -463,6 +464,7 @@ async function showSettings() {
   for (const name of GOAL_FIELDS) form.elements[name].value = goal?.[name] ?? '';
   if (!goal) form.elements.wiggle.value = 100;
   showAccount();
+  showLastBackup();
 }
 
 $('#goal-form').onsubmit = (event) => {
@@ -559,6 +561,51 @@ $('#sign-out').onclick = async () => {
     console.error(error);
   }
   showAccount();
+};
+
+// ---------- Settings: backup ----------
+
+const several = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+
+async function showLastBackup() {
+  const date = await db.getLastBackup();
+  $('#backup-status').textContent = date ? `Last backup: ${dateLabel(date)}.` : 'No backup saved yet.';
+}
+
+$('#save-backup').onclick = () => save(async () => {
+  const outcome = await handOver(makeBackup(await db.readEverything()), today);
+  if (outcome === 'cancelled') return;
+  await db.setLastBackup(today);
+  await showLastBackup();
+  if (outcome === 'downloaded') {
+    $('#backup-status').textContent = 'Saved to this phone’s Downloads. Copy it somewhere else too, in case you lose the phone.';
+  }
+});
+
+$('#pick-backup').onclick = () => $('#backup-file').click();
+
+$('#backup-file').onchange = (event) => {
+  const [file] = event.target.files;
+  if (!file) return;
+  save(async () => {
+    const status = $('#backup-status');
+    let backup;
+    try {
+      backup = readBackup(await file.text());
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    } finally {
+      event.target.value = ''; // So the same file can be picked again.
+    }
+    const { days, kept, foods: foodCount } = await db.restoreEverything(backup);
+    await showSettings();
+    await showLastBackup();
+    const notes = [`Restored ${several(days, 'day')} and ${several(foodCount, 'food')}.`];
+    if (kept) notes.push(`${several(kept, 'day')} already on this phone ${kept === 1 ? 'was' : 'were'} left alone.`);
+    if (backup.skipped) notes.push(`${several(backup.skipped, 'damaged item')} couldn’t be restored.`);
+    status.textContent = notes.join(' ');
+  });
 };
 
 // ---------- Navigation ----------
