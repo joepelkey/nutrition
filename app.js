@@ -281,9 +281,11 @@ function renderFits(matches) {
     `Left: ${amount('calories')} cal, ${amount('protein')} g protein, ${amount('carbs')} g carbs, ${amount('fat')} g fat`;
   const found = whatFits(matches, left);
   $('#results').replaceChildren(...(found.length
-    ? found.map(({ food, servings }) => el('li', {}, foodRow(food.name,
-        `${upTo(servings, 1)} × ${servingText(food)}, ${whole(food.protein * servings)} g protein`, food.calories * servings,
-        () => openAmount({ item: food, sectionId: targetSectionId, amount: servings }))))
+    ? found.map(({ food, servings }) => {
+        const macros = ['protein', 'carbs', 'fat'].map((n) => `${whole(food[n] * servings)} g ${n}`).join(', ');
+        return el('li', {}, foodRow(food.name, `${upTo(servings, 1)} × ${servingText(food)}\n${macros}`,
+          food.calories * servings, () => openAmount({ item: food, sectionId: targetSectionId, amount: servings })));
+      })
     : [el('li', { className: 'empty' }, 'None of these foods fit in what’s left.')]));
 }
 
