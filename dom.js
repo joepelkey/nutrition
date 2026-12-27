@@ -19,13 +19,13 @@ export function svg(tag, attributes = {}, ...children) {
 export const whole = (n) => Math.round(n).toLocaleString();
 export const upTo = (n, digits) => n.toLocaleString(undefined, { maximumFractionDigits: digits });
 
-// Lets a list row be swiped right. `action` runs when it's let go past a quarter of its width, or
+// Lets a list row be swiped left or right. `action` runs when it's let go past a quarter of its width, or
 // flicked quickly. Otherwise, or if the row is still there afterwards, it slides back. Scrolling and taps work as before.
-export function onSwipeRight(row, action) {
+export function onSwipe(row, action) {
   const content = row.firstElementChild;
   let start = null;
   let swiping = false;
-  let distance = 0;
+  let distance = 0; // Negative to the left.
   const reset = () => {
     start = null;
     distance = 0;
@@ -42,18 +42,20 @@ export function onSwipeRight(row, action) {
     const x = event.clientX - start.clientX;
     const y = event.clientY - start.clientY;
     if (!swiping) {
-      if (x < 12 || x < Math.abs(y) * 1.5) return;
+      if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return;
       swiping = true;
       row.setPointerCapture(event.pointerId);
       row.classList.add('swiping');
     }
-    distance = Math.max(0, x);
+    distance = x;
+    row.classList.toggle('leftward', x < 0);
     content.style.transform = `translateX(${distance}px)`;
   });
   row.addEventListener('pointerup', async (event) => {
     if (!start || !event.isPrimary) return;
-    const speed = distance / (event.timeStamp - start.timeStamp); // Pixels per millisecond.
-    const meant = swiping && (distance > row.offsetWidth / 4 || (distance > 40 && speed > 0.4));
+    const length = Math.abs(distance);
+    const speed = length / (event.timeStamp - start.timeStamp); // Pixels per millisecond.
+    const meant = swiping && (length > row.offsetWidth / 4 || (length > 40 && speed > 0.4));
     start = null;
     if (meant) await action();
     reset();

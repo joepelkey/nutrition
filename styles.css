@@ -86,9 +86,10 @@ h2 { font-size: 1.05rem; }
 .meal li { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .meal li button { position: relative; background: var(--card); }
 .meal li.swiping::before {
-  content: 'Delete'; position: absolute; inset: 0; display: flex; align-items: center; padding-left: 16px;
+  content: 'Delete'; position: absolute; inset: 0; display: flex; align-items: center; padding: 0 16px;
   background: var(--over); color: #fff; font-weight: 600;
 }
+.meal li.leftward::before { justify-content: flex-end; }
 .actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); }
 .actions button { flex: 1; min-height: 48px; padding: 0; text-align: left; color: var(--accent); font-weight: 600; }
 .actions button:last-child { text-align: right; }
