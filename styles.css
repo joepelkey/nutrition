@@ -20,7 +20,7 @@ body {
   overscroll-behavior-y: contain;
 }
 
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1 { font-size: 1.5rem; padding: 8px 4px; }
@@ -43,6 +43,10 @@ h2 { font-size: 1.05rem; }
 .icon-button:disabled { opacity: .25; }
 .date-button { position: relative; min-height: 48px; padding: 0 16px; font-size: 1.15rem; font-weight: 650; }
 .date-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+
+/* Backup reminder */
+#reminder { margin-bottom: 12px; padding-bottom: 4px; }
+#reminder div { display: flex; justify-content: space-between; margin: 0 -12px; }
 
 /* Totals */
 .calories { display: flex; align-items: baseline; gap: 8px; }
@@ -79,6 +83,12 @@ h2 { font-size: 1.05rem; }
 .list .what { min-width: 0; overflow-wrap: anywhere; }
 .list small { display: block; font-size: .875rem; color: var(--muted); }
 .list .empty { padding: 20px 0; color: var(--muted); }
+.meal li { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.meal li button { position: relative; background: var(--card); }
+.meal li.swiping::before {
+  content: 'Delete'; position: absolute; inset: 0; display: flex; align-items: center; padding-left: 16px;
+  background: var(--over); color: #fff; font-weight: 600;
+}
 .actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); }
 .actions button { flex: 1; min-height: 48px; padding: 0; text-align: left; color: var(--accent); font-weight: 600; }
 .actions button:last-child { text-align: right; }
@@ -97,9 +107,10 @@ h2 { font-size: 1.05rem; }
 .secondary { background: var(--bg); }
 .text-button { min-height: 48px; padding: 0 12px; color: var(--accent); font-weight: 600; }
 .text-button.danger { color: var(--over); }
-input:not([type=radio], [type=date]) {
+input:not([type=radio], [type=date], [type=checkbox]), select {
   min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
 }
+input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
 input[aria-invalid=true] { border-color: var(--over); }
 .hint, .version { font-size: .875rem; color: var(--muted); }
 .error { color: var(--over); font-size: .9rem; }
@@ -141,6 +152,7 @@ input[aria-invalid=true] { border-color: var(--over); }
 #goal-form .with-unit { display: grid; grid-template-columns: 6.5rem 2rem; gap: 8px; align-items: center; }
 #shared, #backup { margin-top: 12px; }
 #backup .text-button { margin-left: -12px; }
+#backup .row { min-height: 52px; }
 #shared .hint, #backup h2 + .hint { margin: 4px 0 12px; overflow-wrap: anywhere; }
 #shared .text-button { margin: -8px 0 -8px -12px; }
 .version { text-align: center; padding: 24px; }
@@ -172,7 +184,8 @@ dialog header .text-button { margin-right: -12px; }
 .note { margin-bottom: 14px; padding: 12px; border-radius: 10px; background: var(--bg); font-size: .9rem; }
 .note:empty { display: none; }
 #search { width: 100%; margin-bottom: 12px; }
-#copy-dialog .hint { margin-bottom: 12px; }
+#copy-dialog .hint, #fits-left:not(:empty) { margin-bottom: 12px; }
+#fits-row { min-height: 48px; }
 #food-form, #amount-form { display: grid; gap: 14px; }
 #amount-serving { margin-bottom: 14px; }
 .field { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
@@ -193,3 +206,4 @@ dialog header .text-button { margin-right: -12px; }
   padding: 12px 16px; border-radius: 10px; background: var(--ink); color: #fff;
 }
 #toast:empty { display: none; }
+#toast button { min-height: 48px; margin: -12px -16px -12px 0; padding: 0 16px; font-weight: 700; text-decoration: underline; }

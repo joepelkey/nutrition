@@ -25,6 +25,8 @@
       </button>
     </header>
 
+    <section id="reminder" class="card" aria-label="Backup reminder" hidden></section>
+
     <section id="totals" class="card totals" aria-label="Totals"></section>
 
     <label class="card weight">
@@ -76,6 +78,17 @@
       <button id="pick-backup" class="text-button">Restore from a file</button>
       <input id="backup-file" type="file" accept=".txt,.json,text/plain,application/json" hidden>
       <p id="backup-status" class="hint" role="status"></p>
+      <label class="row">Remind me to back up <input id="remind-on" type="checkbox"></label>
+      <label id="remind-how-often" class="row">How often
+        <select id="remind-days">
+          <option value="1">Every day</option>
+          <option value="3">Every 3 days</option>
+          <option value="7">Every week</option>
+          <option value="14">Every 2 weeks</option>
+          <option value="30">Every 30 days</option>
+        </select>
+      </label>
+      <p class="hint">The reminder shows on the Today screen when you open the app.</p>
     </section>
     <p class="version">Version <span id="version"></span></p>
   </main>
@@ -93,6 +106,8 @@
       <button id="new-food" class="secondary">New food</button>
     </div>
     <input id="search" type="search" placeholder="Search saved foods" aria-label="Search saved foods" autocomplete="off">
+    <label id="fits-row" class="row">Only what fits my goals <input id="fits-only" type="checkbox"></label>
+    <p id="fits-left" class="hint" role="status"></p>
     <ul id="results" class="list"></ul>
   </dialog>
 

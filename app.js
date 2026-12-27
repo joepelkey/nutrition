@@ -1,11 +1,12 @@
 import { APP_VERSION } from './version.js';
-import { handOver, makeBackup, readBackup } from './backup.js';
+import { backupDue, handOver, makeBackup, readBackup } from './backup.js';
 import { lookUp, normaliseBarcode } from './barcode.js';
 import * as db from './db.js';
-import { $, el, upTo, whole } from './dom.js';
+import { $, el, onSwipeRight, upTo, whole } from './dom.js';
 import { feedbackFor } from './feedback.js';
 import {
-  NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, mealsToCopy, normaliseUnit, parseNumber, sumEntries, toDateKey,
+  NUTRIENTS, addDays, dayNumber, entryTotals, fromDateKey, isWeightUnit, mealsToCopy, normaliseUnit, parseNumber, sumEntries,
+  toDateKey, whatFits,
 } from './nutrition.js';
 import { startScanning, stopScanning } from './scanner.js';
 import * as sync from './sync.js';
@@ -21,10 +22,12 @@ let day;
 // ---------- Messages ----------
 
 let toastTimer;
-function toast(text) {
-  $('#toast').textContent = text;
+function toast(text, undo) {
+  const hide = () => $('#toast').replaceChildren();
+  const button = undo && el('button', { onclick: () => { hide(); undo(); } }, 'Undo');
+  $('#toast').replaceChildren(text, ...(button ? [button] : []));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => ($('#toast').textContent = ''), 3000);
+  toastTimer = setTimeout(hide, undo ? 6000 : 3000);
 }
 
 function reportError(error) {
@@ -74,10 +77,11 @@ async function showDate(key) {
   $('#weight').value = day.weight ?? '';
   $('#weight').removeAttribute('aria-invalid');
   renderDay();
+  showReminder().catch(console.error);
 }
 
-async function changeDay(change) {
-  const saved = await db.updateDay(shownDate, change);
+async function changeDay(change, date = shownDate) {
+  const saved = await db.updateDay(date, change);
   if (saved.date === shownDate) {
     day = saved;
     renderDay();
@@ -151,14 +155,31 @@ function sectionCard(section) {
         : save(remove)),
     }, 'Delete'));
   }
-  const list = el('ul', { className: 'list' }, ...section.entries.map((entry) =>
-    el('li', {}, foodRow(entry.name, amountText(entry), entryTotals(entry).calories,
-      () => openAmount({ item: entry, sectionId: section.id, entryId: entry.id })))));
+  const list = el('ul', { className: 'list' }, ...section.entries.map((entry) => {
+    const row = el('li', {}, foodRow(entry.name, amountText(entry), entryTotals(entry).calories,
+      () => openAmount({ item: entry, sectionId: section.id, entryId: entry.id })));
+    onSwipeRight(row, () => removeEntry(section.id, entry));
+    return row;
+  }));
   return el('section', { className: 'card meal' }, header, list,
     el('div', { className: 'actions' },
       el('button', { onclick: () => openPicker(section) }, 'Add food'),
       el('button', { onclick: () => openCopy(section) }, 'Copy a meal')));
 }
+
+const removeEntry = (sectionId, entry) => save(async () => {
+  const date = shownDate;
+  let position;
+  await changeDay((d) => {
+    const { entries } = d.sections.find((s) => s.id === sectionId);
+    position = entries.findIndex((e) => e.id === entry.id);
+    if (position >= 0) entries.splice(position, 1);
+  }, date);
+  if (position < 0) return;
+  toast('Food deleted', () => save(() => changeDay((d) => {
+    d.sections.find((s) => s.id === sectionId)?.entries.splice(position, 0, entry);
+  }, date)));
+});
 
 function foodRow(name, detail, calories, onclick) {
   return el('button', { onclick },
@@ -228,6 +249,8 @@ async function openPicker(section) {
   targetSectionId = section.id;
   $('#pick-title').textContent = `Add to ${SECTION_NAMES[section.type].toLowerCase()}`;
   $('#search').value = '';
+  $('#fits-only').checked = false;
+  $('#fits-row').hidden = !day.goal;
   foods = await db.getFoods();
   renderResults();
   $('#pick-dialog').showModal();
@@ -237,6 +260,11 @@ async function openPicker(section) {
 function renderResults() {
   const words = $('#search').value.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = foods.filter((f) => words.every((w) => f.name.toLowerCase().includes(w)));
+  if ($('#fits-only').checked) {
+    renderFits(matches);
+    return;
+  }
+  $('#fits-left').textContent = '';
   const empty = foods.length ? 'No saved food matches.' : 'Foods you save will show up here.';
   $('#results').replaceChildren(...(matches.length
     ? matches.map((food) => el('li', {}, foodRow(food.name, servingText(food), food.calories,
@@ -244,7 +272,23 @@ function renderResults() {
     : [el('li', { className: 'empty' }, empty)]));
 }
 
+// Shows only foods that fit in what's left of the day's goal, with how much of each would.
+function renderFits(matches) {
+  const totals = sumEntries(day.sections.flatMap((s) => s.entries));
+  const left = Object.fromEntries(NUTRIENTS.map((n) => [n, day.goal[n] - totals[n]]));
+  const amount = (n) => whole(Math.max(0, left[n]));
+  $('#fits-left').textContent =
+    `Left: ${amount('calories')} cal, ${amount('protein')} g protein, ${amount('carbs')} g carbs, ${amount('fat')} g fat`;
+  const found = whatFits(matches, left);
+  $('#results').replaceChildren(...(found.length
+    ? found.map(({ food, servings }) => el('li', {}, foodRow(food.name,
+        `${upTo(servings, 1)} × ${servingText(food)}, ${whole(food.protein * servings)} g protein`, food.calories * servings,
+        () => openAmount({ item: food, sectionId: targetSectionId, amount: servings }))))
+    : [el('li', { className: 'empty' }, 'None of these foods fit in what’s left.')]));
+}
+
 $('#search').oninput = renderResults;
+$('#fits-only').onchange = renderResults;
 $('#new-food').onclick = () => openFoodForm(null, { food: { name: $('#search').value.trim() } });
 
 // ---------- Copy a meal ----------
@@ -404,14 +448,14 @@ $('#food-form').onsubmit = (event) => {
 let amountTarget;
 
 function openAmount(target) {
-  const { item, entryId } = target;
+  const { item, entryId, amount = 1 } = target;
   const form = $('#amount-form');
   amountTarget = target;
   clearErrors(form);
   $('#amount-title').textContent = item.name;
   $('#amount-serving').textContent = `1 serving is ${servingText(item)}`;
   $('#amount-units').hidden = !isWeightUnit(item.servingUnit);
-  form.elements.amount.value = entryId ? plain(item.amount) : '1';
+  form.elements.amount.value = plain(entryId ? item.amount : amount);
   form.elements.amountUnit.value = entryId ? item.amountUnit : 'serving';
   $('.primary', form).textContent = entryId ? 'Save' : 'Add';
   $('#fix-food').hidden = Boolean(entryId);
@@ -493,6 +537,7 @@ async function showSettings() {
   if (!goal) form.elements.wiggle.value = 100;
   showAccount();
   showLastBackup();
+  await showReminderSettings();
 }
 
 $('#goal-form').onsubmit = (event) => {
@@ -600,15 +645,53 @@ async function showLastBackup() {
   $('#backup-status').textContent = date ? `Last backup: ${dateLabel(date)}.` : 'No backup saved yet.';
 }
 
-$('#save-backup').onclick = () => save(async () => {
+const saveBackup = () => save(async () => {
   const outcome = await handOver(makeBackup(await db.readEverything()), today);
   if (outcome === 'cancelled') return;
   await db.setLastBackup(today);
   await showLastBackup();
+  await showReminder();
   if (outcome === 'downloaded') {
     $('#backup-status').textContent = 'Saved to this phone’s Downloads. Copy it somewhere else too, in case you lose the phone.';
+    if (!$('#today').hidden) toast('Saved to Downloads. Copy it somewhere else too.');
   }
 });
+$('#save-backup').onclick = saveBackup;
+
+// The card on the Today screen, when a backup is due.
+async function showReminder() {
+  const [reminder, last, first] = await Promise.all([db.getReminder(), db.getLastBackup(), db.getFirstDay()]);
+  $('#reminder').hidden = shownDate !== today || !backupDue(reminder, last, first, today);
+  if ($('#reminder').hidden) return;
+  $('#reminder').replaceChildren(
+    el('p', {}, last
+      ? `Your last backup was ${several(dayNumber(today) - dayNumber(last), 'day')} ago.`
+      : 'You haven’t saved a backup yet. If you lose this phone, your log goes with it.'),
+    el('div', {},
+      el('button', { className: 'text-button', onclick: saveBackup }, 'Save a backup'),
+      el('button', { className: 'text-button', onclick: () => changeReminder({ snoozed: today }) }, 'Not today')));
+}
+
+async function showReminderSettings() {
+  const { on, days } = await db.getReminder();
+  $('#remind-on').checked = on;
+  $('#remind-days').value = days;
+  $('#remind-how-often').hidden = !on;
+}
+
+// Not run through save(), which would drop a second change made while the first is still saving.
+async function changeReminder(changes) {
+  try {
+    await db.updateReminder(changes);
+  } catch (error) {
+    reportError(error);
+  }
+  await showReminderSettings();
+  await showReminder();
+}
+
+$('#remind-on').onchange = (event) => changeReminder({ on: event.target.checked, snoozed: null });
+$('#remind-days').onchange = (event) => changeReminder({ days: Number(event.target.value), snoozed: null });
 
 $('#pick-backup').onclick = () => $('#backup-file').click();
 

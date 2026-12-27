@@ -72,6 +72,23 @@ export function mealsToCopy(days, section) {
     .sort((a, b) => (b.type === section.type) - (a.type === section.type));
 }
 
+const MOST_SERVINGS = 3; // More of one food than this isn't a useful suggestion.
+
+// The foods that fit in what's left of the day's goal, each with the most servings that do, in halves.
+// Calories, carbs and fat are limits. Protein isn't: foods that supply the most of what's missing come first.
+export function whatFits(foods, left) {
+  const fits = (food, servings) => ['calories', 'carbs', 'fat']
+    .every((n) => food[n] * servings <= Math.max(0, left[n]) + 0.5); // Half a unit, as the screen shows whole numbers.
+  const useful = ({ food, servings }) => Math.min(food.protein * servings, Math.max(0, left.protein));
+  const found = [];
+  for (const food of foods) {
+    let servings = MOST_SERVINGS;
+    while (servings > 0 && !fits(food, servings)) servings -= 0.5;
+    if (servings > 0) found.push({ food, servings });
+  }
+  return found.sort((a, b) => useful(b) - useful(a) || b.food.calories * b.servings - a.food.calories * a.servings);
+}
+
 // Dates are 'YYYY-MM-DD' in the phone's own time zone.
 export function toDateKey(d) {
   const pad = (n) => String(n).padStart(2, '0');

@@ -221,3 +221,22 @@ export async function setLastBackup(date) {
   tx.objectStore('settings').put(date, 'lastBackup');
   await done;
 }
+
+// `days` is how often to remind, and `snoozed` the date the reminder was last put off.
+export async function getReminder() {
+  const saved = await result(privateDb.transaction('settings').objectStore('settings').get('backupReminder'));
+  return { on: true, days: 7, snoozed: null, ...saved };
+}
+
+export async function updateReminder(changes) {
+  const tx = privateDb.transaction('settings', 'readwrite');
+  const done = finished(tx);
+  const settings = tx.objectStore('settings');
+  settings.put({ ...(await result(settings.get('backupReminder'))), ...changes }, 'backupReminder');
+  await done;
+}
+
+export async function getFirstDay() {
+  const [first] = await result(privateDb.transaction('days').objectStore('days').getAllKeys(null, 1));
+  return first ?? null;
+}

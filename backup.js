@@ -1,11 +1,17 @@
 // Turning everything on the phone into a backup file, and reading one back safely.
-import { NUTRIENTS, cleanFood } from './nutrition.js';
+import { NUTRIENTS, cleanFood, dayNumber } from './nutrition.js';
 
 // Raise this only if the layout changes, and keep readBackup able to read every older one.
 const FORMAT = 1;
 
 export function makeBackup({ days, goalHistory, foods }) {
   return JSON.stringify({ app: 'nutrition', format: FORMAT, savedAt: new Date().toISOString(), days, goalHistory, foods });
+}
+
+// Whether to show the reminder. Before the first backup, the wait counts from the first day logged.
+export function backupDue({ on, days, snoozed }, lastBackup, firstDay, today) {
+  const since = lastBackup ?? firstDay;
+  return on && snoozed !== today && since !== null && dayNumber(today) - dayNumber(since) >= days;
 }
 
 const isNumber = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;

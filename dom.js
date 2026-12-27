@@ -18,3 +18,50 @@ export function svg(tag, attributes = {}, ...children) {
 
 export const whole = (n) => Math.round(n).toLocaleString();
 export const upTo = (n, digits) => n.toLocaleString(undefined, { maximumFractionDigits: digits });
+
+// Lets a list row be swiped right. `action` runs when it's let go past a third of its width; otherwise,
+// or if the row is still there afterwards, it slides back. Scrolling and taps work as before.
+export function onSwipeRight(row, action) {
+  const content = row.firstElementChild;
+  let start = null;
+  let swiping = false;
+  let distance = 0;
+  const reset = () => {
+    start = null;
+    distance = 0;
+    content.style.transform = '';
+    row.classList.remove('swiping');
+  };
+  row.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button) return;
+    start = event;
+    swiping = false;
+  });
+  row.addEventListener('pointermove', (event) => {
+    if (!start || !event.isPrimary) return;
+    const x = event.clientX - start.clientX;
+    const y = event.clientY - start.clientY;
+    if (!swiping) {
+      if (x < 12 || x < Math.abs(y) * 1.5) return;
+      swiping = true;
+      row.setPointerCapture(event.pointerId);
+      row.classList.add('swiping');
+    }
+    distance = Math.max(0, x);
+    content.style.transform = `translateX(${distance}px)`;
+  });
+  row.addEventListener('pointerup', async (event) => {
+    if (!start || !event.isPrimary) return;
+    const far = swiping && distance > row.offsetWidth / 3;
+    start = null;
+    if (far) await action();
+    reset();
+  });
+  row.addEventListener('pointercancel', reset);
+  // Letting go of a swipe also counts as a click, which would open the food.
+  row.addEventListener('click', (event) => {
+    if (!swiping) return;
+    swiping = false;
+    event.stopPropagation();
+  }, true);
+}
