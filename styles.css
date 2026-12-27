@@ -79,7 +79,9 @@ h2 { font-size: 1.05rem; }
 .list .what { min-width: 0; overflow-wrap: anywhere; }
 .list small { display: block; font-size: .875rem; color: var(--muted); }
 .list .empty { padding: 20px 0; color: var(--muted); }
-.add { padding: 0; border-top: 1px solid var(--line); width: 100%; min-height: 48px; text-align: left; color: var(--accent); font-weight: 600; }
+.actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); }
+.actions button { flex: 1; min-height: 48px; padding: 0; text-align: left; color: var(--accent); font-weight: 600; }
+.actions button:last-child { text-align: right; }
 
 #finish { scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom)); }
 .finished { padding-bottom: 4px; }
@@ -170,6 +172,7 @@ dialog header .text-button { margin-right: -12px; }
 .note { margin-bottom: 14px; padding: 12px; border-radius: 10px; background: var(--bg); font-size: .9rem; }
 .note:empty { display: none; }
 #search { width: 100%; margin-bottom: 12px; }
+#copy-dialog .hint { margin-bottom: 12px; }
 #food-form, #amount-form { display: grid; gap: 14px; }
 #amount-serving { margin-bottom: 14px; }
 .field { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }

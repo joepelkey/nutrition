@@ -61,6 +61,17 @@ export function newDay(date) {
   };
 }
 
+// Meals that can be copied into a section, given as { date, id, type }: the same kind of meal first,
+// then the newest.
+export function mealsToCopy(days, section) {
+  return days
+    .toSorted((a, b) => b.date.localeCompare(a.date))
+    .flatMap((d) => d.sections.toReversed().map(({ id, type, entries }) => ({ date: d.date, id, type, entries })))
+    // Breakfast, lunch and dinner have the same id every day, so the date has to match too.
+    .filter((m) => m.entries.length && !(m.date === section.date && m.id === section.id))
+    .sort((a, b) => (b.type === section.type) - (a.type === section.type));
+}
+
 // Dates are 'YYYY-MM-DD' in the phone's own time zone.
 export function toDateKey(d) {
   const pad = (n) => String(n).padStart(2, '0');

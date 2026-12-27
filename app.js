@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { $, el, upTo, whole } from './dom.js';
 import { feedbackFor } from './feedback.js';
 import {
-  NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, normaliseUnit, parseNumber, sumEntries, toDateKey,
+  NUTRIENTS, addDays, entryTotals, fromDateKey, isWeightUnit, mealsToCopy, normaliseUnit, parseNumber, sumEntries, toDateKey,
 } from './nutrition.js';
 import { startScanning, stopScanning } from './scanner.js';
 import * as sync from './sync.js';
@@ -155,7 +155,9 @@ function sectionCard(section) {
     el('li', {}, foodRow(entry.name, amountText(entry), entryTotals(entry).calories,
       () => openAmount({ item: entry, sectionId: section.id, entryId: entry.id })))));
   return el('section', { className: 'card meal' }, header, list,
-    el('button', { className: 'add', onclick: () => openPicker(section) }, 'Add food'));
+    el('div', { className: 'actions' },
+      el('button', { onclick: () => openPicker(section) }, 'Add food'),
+      el('button', { onclick: () => openCopy(section) }, 'Copy a meal')));
 }
 
 function foodRow(name, detail, calories, onclick) {
@@ -244,6 +246,32 @@ function renderResults() {
 
 $('#search').oninput = renderResults;
 $('#new-food').onclick = () => openFoodForm(null, { food: { name: $('#search').value.trim() } });
+
+// ---------- Copy a meal ----------
+
+const COPY_DAYS = 14; // How far back to offer meals from.
+
+async function openCopy({ id, type }) {
+  const date = shownDate;
+  const meals = mealsToCopy(await db.getDays(addDays(date, -COPY_DAYS), date), { date, id, type });
+  $('#copy-title').textContent = `Copy to ${SECTION_NAMES[type].toLowerCase()}`;
+  $('#copy-results').replaceChildren(...(meals.length
+    ? meals.map((meal) => el('li', {}, foodRow(`${dateLabel(meal.date)}, ${SECTION_NAMES[meal.type].toLowerCase()}`,
+        meal.entries.map((e) => e.name).join(', '), sumEntries(meal.entries).calories, () => copyMeal(meal, id))))
+    : [el('li', { className: 'empty' }, 'Meals you log will show up here.')]));
+  $('#copy-dialog').showModal();
+  $('#copy-dialog').scrollTop = 0;
+}
+
+// Adds to whatever is already there. The copies get their own ids, so changing one leaves the original alone.
+const copyMeal = (meal, sectionId) => save(async () => {
+  await changeDay((d) => {
+    d.sections.find((s) => s.id === sectionId).entries
+      .push(...meal.entries.map((e) => ({ ...e, id: crypto.randomUUID() })));
+  });
+  $('#copy-dialog').close();
+  toast(`Copied ${several(meal.entries.length, 'food')}`);
+});
 
 // ---------- Add food: scan ----------
 
