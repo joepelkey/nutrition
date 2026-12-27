@@ -19,8 +19,8 @@ export function svg(tag, attributes = {}, ...children) {
 export const whole = (n) => Math.round(n).toLocaleString();
 export const upTo = (n, digits) => n.toLocaleString(undefined, { maximumFractionDigits: digits });
 
-// Lets a list row be swiped right. `action` runs when it's let go past a third of its width; otherwise,
-// or if the row is still there afterwards, it slides back. Scrolling and taps work as before.
+// Lets a list row be swiped right. `action` runs when it's let go past a quarter of its width, or
+// flicked quickly. Otherwise, or if the row is still there afterwards, it slides back. Scrolling and taps work as before.
 export function onSwipeRight(row, action) {
   const content = row.firstElementChild;
   let start = null;
@@ -52,9 +52,10 @@ export function onSwipeRight(row, action) {
   });
   row.addEventListener('pointerup', async (event) => {
     if (!start || !event.isPrimary) return;
-    const far = swiping && distance > row.offsetWidth / 3;
+    const speed = distance / (event.timeStamp - start.timeStamp); // Pixels per millisecond.
+    const meant = swiping && (distance > row.offsetWidth / 4 || (distance > 40 && speed > 0.4));
     start = null;
-    if (far) await action();
+    if (meant) await action();
     reset();
   });
   row.addEventListener('pointercancel', reset);
