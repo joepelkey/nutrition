@@ -84,12 +84,13 @@ h2 { font-size: 1.05rem; }
 .list small { display: block; font-size: .875rem; color: var(--muted); }
 .list .empty { padding: 20px 0; color: var(--muted); }
 .meal li { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.meal li button { position: relative; background: var(--card); }
-.meal li.swiping::before {
-  content: 'Delete'; position: absolute; inset: 0; display: flex; align-items: center; padding: 0 16px;
+.meal li button { position: relative; z-index: 1; background: var(--card); transition: transform .15s, width .15s; }
+.meal li.swiping button { transition: none; }
+.meal li .delete {
+  position: absolute; z-index: 0; inset: 0 auto 0 0; min-height: 0; justify-content: center; overflow: hidden;
   background: var(--over); color: #fff; font-weight: 600;
 }
-.meal li.leftward::before { justify-content: flex-end; }
+.meal li.leftward .delete { z-index: 2; inset: 0 0 0 auto; }
 .actions { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); }
 .actions button { flex: 1; min-height: 48px; padding: 0; text-align: left; color: var(--accent); font-weight: 600; }
 .actions button:last-child { text-align: right; }

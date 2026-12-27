@@ -2,7 +2,7 @@ import { APP_VERSION } from './version.js';
 import { backupDue, handOver, makeBackup, readBackup } from './backup.js';
 import { lookUp, normaliseBarcode } from './barcode.js';
 import * as db from './db.js';
-import { $, el, onSwipe, upTo, whole } from './dom.js';
+import { $, el, swipeToDelete, upTo, whole } from './dom.js';
 import { feedbackFor } from './feedback.js';
 import {
   NUTRIENTS, addDays, dayNumber, entryTotals, fromDateKey, isWeightUnit, mealsToCopy, normaliseUnit, parseNumber, sumEntries,
@@ -158,7 +158,7 @@ function sectionCard(section) {
   const list = el('ul', { className: 'list' }, ...section.entries.map((entry) => {
     const row = el('li', {}, foodRow(entry.name, amountText(entry), entryTotals(entry).calories,
       () => openAmount({ item: entry, sectionId: section.id, entryId: entry.id })));
-    onSwipe(row, () => removeEntry(section.id, entry));
+    swipeToDelete(row, () => removeEntry(section.id, entry));
     return row;
   }));
   return el('section', { className: 'card meal' }, header, list,

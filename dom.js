@@ -19,22 +19,48 @@ export function svg(tag, attributes = {}, ...children) {
 export const whole = (n) => Math.round(n).toLocaleString();
 export const upTo = (n, digits) => n.toLocaleString(undefined, { maximumFractionDigits: digits });
 
-// Lets a list row be swiped left or right. `action` runs when it's let go past a quarter of its width, or
-// flicked quickly. Otherwise, or if the row is still there afterwards, it slides back. Scrolling and taps work as before.
-export function onSwipe(row, action) {
+const DELETE_WIDTH = 96;
+let closeOpenRow = null; // Only one row shows its Delete button at a time.
+
+document.addEventListener('pointerdown', (event) => {
+  if (!event.target.closest?.('.swiped')) closeOpenRow?.();
+}, true);
+
+// Lets a list row be swiped left or right to show a Delete button, which runs `action` when tapped.
+// Swiping back, or tapping anywhere else, hides it again.
+export function swipeToDelete(row, action) {
   const content = row.firstElementChild;
   let start = null;
   let swiping = false;
-  let distance = 0; // Negative to the left.
-  const reset = () => {
-    start = null;
-    distance = 0;
-    content.style.transform = '';
-    row.classList.remove('swiping');
+  let from = 0; // Where the row was when the swipe began.
+  let position = 0; // Negative to the left.
+
+  const moveTo = (x) => {
+    position = Math.max(-DELETE_WIDTH, Math.min(DELETE_WIDTH, x));
+    // Swiped left, the button comes in over the calories, so the food's name never slides out of sight.
+    content.style.transform = position > 0 ? `translateX(${position}px)` : '';
+    row.classList.toggle('leftward', position < 0);
+    const button = $('.delete', row);
+    if (button) button.style.width = `${Math.abs(position)}px`;
   };
+  const close = () => {
+    start = null;
+    moveTo(0);
+    row.classList.remove('swiping', 'swiped');
+    $('.delete', row)?.remove();
+    if (closeOpenRow === close) closeOpenRow = null;
+  };
+  const showDelete = () => {
+    if (closeOpenRow !== close) closeOpenRow?.();
+    closeOpenRow = close;
+    row.classList.add('swiping', 'swiped');
+    if (!$('.delete', row)) row.append(el('button', { className: 'delete', onclick: action }, 'Delete'));
+  };
+
   row.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button) return;
     start = event;
+    from = position;
     swiping = false;
   });
   row.addEventListener('pointermove', (event) => {
@@ -45,25 +71,25 @@ export function onSwipe(row, action) {
       if (Math.abs(x) < 12 || Math.abs(x) < Math.abs(y) * 1.5) return;
       swiping = true;
       row.setPointerCapture(event.pointerId);
-      row.classList.add('swiping');
+      showDelete();
     }
-    distance = x;
-    row.classList.toggle('leftward', x < 0);
-    content.style.transform = `translateX(${distance}px)`;
+    moveTo(from + x);
   });
-  row.addEventListener('pointerup', async (event) => {
+  row.addEventListener('pointerup', (event) => {
     if (!start || !event.isPrimary) return;
-    const length = Math.abs(distance);
-    const speed = length / (event.timeStamp - start.timeStamp); // Pixels per millisecond.
-    const meant = swiping && (length > row.offsetWidth / 4 || (length > 40 && speed > 0.4));
     start = null;
-    if (meant) await action();
-    reset();
-  });
-  row.addEventListener('pointercancel', reset);
-  // Letting go of a swipe also counts as a click, which would open the food.
-  row.addEventListener('click', (event) => {
     if (!swiping) return;
+    row.classList.remove('swiping');
+    if (Math.abs(position) < DELETE_WIDTH / 2) close();
+    else moveTo(Math.sign(position) * DELETE_WIDTH);
+  });
+  row.addEventListener('pointercancel', close);
+  // Letting go of a swipe also counts as a click, which would open the food. A tap on a food that
+  // has been swiped just closes it.
+  row.addEventListener('click', (event) => {
+    const onDelete = event.target.closest('.delete');
+    if (!swiping && (onDelete || !position)) return;
+    if (!swiping) close();
     swiping = false;
     event.stopPropagation();
   }, true);
