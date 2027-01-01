@@ -83,6 +83,10 @@ export async function getDays(from, to) {
   return result(privateDb.transaction('days').objectStore('days').getAll(IDBKeyRange.bound(from, to)));
 }
 
+export async function getAllDays() {
+  return result(privateDb.transaction('days').objectStore('days').getAll());
+}
+
 // Reads the day, lets `change` modify it, and saves it, all in one step so edits can't overwrite
 // each other. The first save fixes the goal that day keeps.
 export async function updateDay(date, change) {
@@ -239,4 +243,23 @@ export async function updateReminder(changes) {
 export async function getFirstDay() {
   const [first] = await result(privateDb.transaction('days').objectStore('days').getAllKeys(null, 1));
   return first ?? null;
+}
+
+// ---------- Google Sheet ----------
+
+// `link` is where days are sent, or null. `sent` holds each day's row as the sheet last got it, by date.
+const sheetFrom = (saved) => ({ link: null, sent: {}, ...saved });
+
+export async function getSheet() {
+  return sheetFrom(await result(privateDb.transaction('settings').objectStore('settings').get('sheet')));
+}
+
+export async function updateSheet(change) {
+  const tx = privateDb.transaction('settings', 'readwrite');
+  const done = finished(tx);
+  const settings = tx.objectStore('settings');
+  const sheet = sheetFrom(await result(settings.get('sheet')));
+  change(sheet);
+  settings.put(sheet, 'sheet');
+  await done;
 }

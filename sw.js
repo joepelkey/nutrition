@@ -13,6 +13,7 @@ const FILES = [
   'scanner.js',
   'sync.js',
   'backup.js',
+  'sheet.js',
   'version.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
