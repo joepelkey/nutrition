@@ -9,6 +9,7 @@ import {
   toDateKey, whatFits,
 } from './nutrition.js';
 import { startScanning, stopScanning } from './scanner.js';
+import * as sheet from './sheet.js';
 import * as sync from './sync.js';
 import { showTrends } from './trends.js';
 
@@ -129,6 +130,7 @@ function renderDay() {
 const setFinished = (finished) => save(async () => {
   await changeDay((d) => { d.finished = finished; });
   if (finished) $('#finish').scrollIntoView({ block: 'end' });
+  sendInBackground();
 });
 
 function snackButton(position) {
@@ -538,6 +540,7 @@ async function showSettings() {
   for (const name of GOAL_FIELDS) form.elements[name].value = goal?.[name] ?? '';
   if (!goal) form.elements.wiggle.value = 100;
   showAccount();
+  showSheet();
   showLastBackup();
   await showReminderSettings();
 }
@@ -599,7 +602,7 @@ async function showAccount() {
   try {
     email = await sync.currentAccount();
     if (!email) {
-      showShared('Sign in to share your saved foods. Your log and weight stay on this phone.', 'sign-in');
+      showShared('Sign in to share your saved foods. Your log and weight aren’t shared.', 'sign-in');
       return;
     }
     showShared(`Signed in as ${email}. Syncing…`, 'sign-out');
@@ -637,6 +640,52 @@ $('#sign-out').onclick = async () => {
   }
   showAccount();
 };
+
+// ---------- Settings: Google Sheet ----------
+
+// Anything that fails stays unsent and is tried again the next time the app is opened.
+function sendInBackground() {
+  sheet.sendToSheet(today).catch(console.error);
+}
+
+async function showSheet() {
+  const connected = await sheet.isConnected();
+  $('#sheet-form').hidden = connected;
+  $('#sheet-stop').hidden = !connected;
+  $('#sheet-status').textContent = connected ? 'Connected. Sending…' : '';
+  if (!connected) return;
+  let text;
+  try {
+    const count = await sheet.sendToSheet(today);
+    text = count ? `Connected. Sent ${several(count, 'day')}.` : 'Connected. Your sheet is up to date.';
+  } catch (error) {
+    console.error(error);
+    text = `The sheet couldn’t be updated. The app will try again the next time you open it. If this keeps happening, check that the script’s access is set to Anyone. (${error.message})`;
+  }
+  if (await sheet.isConnected()) $('#sheet-status').textContent = text;
+}
+
+$('#sheet-form').onsubmit = (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const link = form.elements.link.value.trim();
+  clearErrors(form);
+  if (!sheet.isScriptLink(link)) {
+    form.elements.link.ariaInvalid = 'true';
+    $('.error', form).textContent = 'That isn’t a script link. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+    return;
+  }
+  save(async () => {
+    await sheet.connect(link);
+    form.reset();
+    showSheet();
+  });
+};
+
+$('#sheet-stop').onclick = () => save(async () => {
+  await sheet.disconnect();
+  await showSheet();
+});
 
 // ---------- Settings: backup ----------
 
@@ -763,10 +812,14 @@ document.addEventListener('visibilitychange', () => {
   navigator.serviceWorker?.controller?.postMessage('check');
   syncInBackground();
   const now = toDateKey(new Date());
-  if (now === today) return;
+  if (now === today) {
+    sendInBackground();
+    return;
+  }
   // The app was left open overnight.
   const wasOnToday = shownDate === today;
   today = now;
+  sendInBackground();
   if ($('dialog[open]')) renderDay(); // Finish what was being entered on the day it was started.
   else showDate(wasOnToday ? today : shownDate);
   if (!$('#trends').hidden) showTrends(today).catch(console.error);
@@ -792,6 +845,7 @@ try {
   await db.openDatabases();
   await showDate(today);
   syncInBackground();
+  sendInBackground();
 } catch (error) {
   console.error(error);
   $('#today').replaceChildren(el('p', { className: 'card' },
